@@ -100,11 +100,11 @@ jobs:
             --set-env-vars "^|^ANDROID_CERT_SHA256=${{ vars.ANDROID_CERT_SHA256 }}" --quiet
           echo "WEB_URL=$(gcloud run services describe almakisterim-web --region "$REGION" --format='value(status.url)')" >> "$GITHUB_ENV"
 
-      - name: Zamanlanmış işi kur (her saat süresi dolan talepleri kapatır)
+      - name: Zamanlanmış işi kur (3 saatte bir süresi dolan talepleri kapatır; veritabanı boşuna uyanmasın)
         run: |
           TOKEN=$(gcloud secrets versions access latest --secret JOB_TOKEN)
           echo "::add-mask::$TOKEN"
-          ARGS=(--location "$REGION" --schedule "7 * * * *" --time-zone "Europe/Istanbul" --uri "$API_URL/api/jobs/expire" --http-method POST --update-headers "x-job-token=$TOKEN")
+          ARGS=(--location "$REGION" --schedule "7 */3 * * *" --time-zone "Europe/Istanbul" --uri "$API_URL/api/jobs/expire" --http-method POST --update-headers "x-job-token=$TOKEN")
           if gcloud scheduler jobs describe almakisterim-expire --location "$REGION" >/dev/null 2>&1; then
             gcloud scheduler jobs update http almakisterim-expire "${ARGS[@]}" --quiet >/dev/null
           else

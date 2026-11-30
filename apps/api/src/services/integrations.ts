@@ -69,17 +69,26 @@ export function decrypt(pepper: string, enc: string): string | null {
 }
 
 // Panelden girilen değerleri yapılandırmaya uygular; değişince hizmetler yeniden kurulur (yeniden yayına gerek yok).
-// Birden fazla sunucu çalışıyorsa her biri dakikada bir değişikliğe bakar.
+// Birden fazla sunucu çalışıyorsa her biri, istek geldikçe en fazla dakikada bir değişikliğe bakar.
+// Zamanlayıcıyla sorgu atılmaz: istek yokken veritabanı uykuya geçebilsin (Neon işlem süresi boşa harcanmasın).
 export class Integrations {
   private base: Record<string, string>;
   private stamp = "";
   private panel = new Map<string, { at: string }>();
-  private timer?: NodeJS.Timeout;
+  private every = 60_000;
+  private checked = Date.now();
+  private busy = false;
   constructor(private pool: Pool, private config: Config, private onChange: () => void = () => {}) {
     this.base = Object.fromEntries(FIELDS.map((f) => [f.key, String(config[f.key] ?? "")]));
   }
-  start(everyMs = 60_000) { this.timer = setInterval(() => void this.refresh().catch(() => {}), everyMs); this.timer.unref(); }
-  stop() { if (this.timer) clearInterval(this.timer); }
+  start(everyMs = 60_000) { this.every = everyMs; this.checked = Date.now(); }
+  stop() { this.every = Infinity; }
+  // Her istekte çağrılır; son bakıştan bu yana süre dolduysa arka planda yeniden okur (isteği bekletmez).
+  touch() {
+    if (this.busy || Date.now() - this.checked < this.every) return;
+    this.busy = true; this.checked = Date.now();
+    void this.refresh().catch(() => {}).finally(() => { this.busy = false; });
+  }
 
   async refresh(force = false) {
     const { rows } = await this.pool.query<{ name: string; value_enc: string; updated_at: Date }>("SELECT name, value_enc, updated_at FROM integration_settings");
