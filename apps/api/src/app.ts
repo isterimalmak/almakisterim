@@ -82,6 +82,7 @@ export async function buildApp(deps: Deps, opts: FastifyServerOptions = {}) {
 
   app.decorateRequest("user", null);
   app.addHook("onRequest", async (req) => {
+    deps.integrations?.touch();
     req.user = await loadUser(deps.pool, sessionToken(req));
   });
 

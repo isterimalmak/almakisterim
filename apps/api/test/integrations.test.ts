@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { decrypt, encrypt, Integrations, live } from "../src/services/integrations.js";
 import { login, makeApp, resetData, type TestCtx } from "./helpers.js";
 
@@ -72,5 +72,17 @@ describe("yönetim → entegrasyonlar", () => {
     expect(p.hi()).toBe("eski");
     cur = { hi: () => "yeni" };
     expect(p.hi()).toBe("yeni");
+  });
+
+  it("başka sunucudan girilen anahtar zamanlayıcıyla değil istek gelince okunur (istek yokken veritabanı uyuyabilsin)", async () => {
+    const other = new Integrations(ctx.pool, { ...ctx.config }); // ikinci sunucu
+    other.start(0);
+    await other.refresh(true);
+    await ctx.app.inject({ method: "PUT", url: "/api/admin/integrations/PEXELS_API_KEY", headers: { cookie: admin }, payload: { value: "pexels-dokunma" } });
+    const seen = () => other.status().flatMap((g) => g.fields).find((f) => f.key === "PEXELS_API_KEY")!.set;
+    expect(seen()).toBe(false);
+    other.touch();
+    await vi.waitFor(() => expect(seen()).toBe(true));
+    await ctx.app.inject({ method: "DELETE", url: "/api/admin/integrations/PEXELS_API_KEY", headers: { cookie: admin } });
   });
 });
