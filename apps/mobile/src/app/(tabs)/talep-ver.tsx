@@ -8,7 +8,7 @@ import { StockPicker } from "@/components/StockPicker";
 import { VehicleFields } from "@/components/VehicleFields";
 import { isVehicleSub, vehicleName, type VehicleAttrs } from "@/lib/vehicles";
 import { Box, Btn, Err, Field } from "@/components/ui";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { attrsFor, CITIES, condsFor, optionsFor, pickAttr } from "@/lib/catalog";
 import { openWeb } from "@/lib/links";
 import { useSession } from "@/lib/session";
@@ -74,7 +74,15 @@ export default function TalepVer() {
   const carKey = (c: { marka: string; model: string | null; paket?: string | null }) => `${c.marka}|${c.model ?? ""}${c.paket ? `|${c.paket}` : ""}`;
   useEffect(() => { if (!conds.includes(cond)) setCond(conds.includes("Farketmez") ? "Farketmez" : conds[0]!); }, [top]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const run = async (k: string, fn: () => Promise<void>) => { setBusy(k); setErr(""); try { await fn(); } catch (e) { setErr((e as Error).message); } finally { setBusy(null); } };
+  const run = async (k: string, fn: () => Promise<void>) => {
+    setBusy(k); setErr("");
+    try { await fn(); }
+    catch (e) {
+      // Ayar bilgisi alınamadan açılan ekranda sunucu kod isterse kod kutusu açılır.
+      if (e instanceof ApiError && e.code === "telefon_onayi_gerekli") { setSmsOn(true); setErr("Talebi yayınlamak için numaranızı yazıp Kod gönder'e basın."); }
+      else setErr((e as Error).message);
+    } finally { setBusy(null); }
+  };
   // Tek cümleden yapay zekâ ile doldurma (sitedeki "Talep Oluştur" ile aynı).
   const fill = () => run("ai", async () => {
     const { draft } = await api<{ draft: Draft }>("/ai/draft", { body: { text: raw } });

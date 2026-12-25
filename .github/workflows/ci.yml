@@ -54,7 +54,7 @@ jobs:
           psql postgres://postgres:postgres@localhost:5432/postgres -c "CREATE DATABASE almakisterim_e2e"
           DATABASE_URL=$E2E_DATABASE_URL npm run migrate
           (cd apps/api && NODE_ENV=test DATABASE_URL=$E2E_DATABASE_URL ADMIN_EMAILS=yonetici@almakisterim.com PORT=8080 npx tsx src/server.ts > /tmp/api.log 2>&1 &)
-          (cd apps/web && npx next start -p 3000 > /tmp/web.log 2>&1 &)
+          (cd apps/web && SERVER_API_CACHE=0 npx next start -p 3000 > /tmp/web.log 2>&1 &)
           npx --yes wait-on@8 -t 60000 http://localhost:8080/api/health http://localhost:3000/
 
       - name: Uçtan uca testler (masaüstü ve telefon)
