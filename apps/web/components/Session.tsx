@@ -62,9 +62,11 @@ export function SessionProvider({ children, site }: { children: React.ReactNode;
   const refresh = useCallback(async () => {
     const [me, cats] = await Promise.all([
       api<{ user: User | null }>("/me").catch(() => ({ user: null })),
-      api<SiteData>("/categories").catch(() => ({ categories: [] as CategoryTop[], browse: undefined, launch_mode: false, phone_required: false, publish_sms: false, photo_required: false, home_urgent_box: false, home_blocks: [] as HomeBlock[], site_name: undefined, footer: undefined, show_safe: true, show_credits: true })),
+      api<SiteData>("/categories").catch(() => null),
     ]);
     setUser(me.user);
+    // Site ayarları alınamadıysa eldeki ayarlar korunur (SMS onayı gibi kurallar yanlışlıkla kapalı görünmesin).
+    if (!cats) { setReady(true); return; }
     setCategories(cats.categories);
     if (cats.browse) setBrowse(cats.browse);
     setLaunchMode(!!cats.launch_mode);

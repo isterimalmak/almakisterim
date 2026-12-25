@@ -10,7 +10,7 @@ import { PhoneVerify } from "@/components/PhoneVerify";
 import { placeTxt, useDistricts, useNeighbourhoods } from "@/lib/locations";
 import { useSession } from "@/components/Session";
 import { VehicleFields, VehicleRows } from "@/components/VehicleFields";
-import { api, type Draft, type Media } from "@/lib/api";
+import { api, ApiError, type Draft, type Media } from "@/lib/api";
 import { attrsFor, CITIES, condsFor, optionsFor, pickAttr } from "@/lib/catalog";
 import { sourceForRequest, track } from "@/lib/consent";
 import { budgetTxt } from "@/lib/format";
@@ -33,7 +33,9 @@ function Create() {
   const [pCode, setPCode] = useState("");
   const [pSent, setPSent] = useState<string | null>(null);
   const [pBusy, setPBusy] = useState(false);
-  const needCode = !!user && publishSms;
+  // Ayar bilgisi alınamadıysa (ör. sunucu kısa süre erişilemezken açılan sayfa) sunucu kod isterse kutu yine açılır.
+  const [forceCode, setForceCode] = useState(false);
+  const needCode = !!user && (publishSms || forceCode);
   const sendCode = async () => {
     if (!pPhone.trim()) return toast("Cep telefonu numaranızı yazın.");
     setPBusy(true);
@@ -198,7 +200,10 @@ function Create() {
         : res.status === "rejected" ? `Talebiniz kurallara uymadığı için yayınlanmadı${res.moderation?.reason ? `: ${res.moderation.reason}` : "."}`
         : "Talebiniz incelemeye alındı. Onaylanınca yayınlanacak.");
       router.push(`/talep/${res.id}`);
-    } catch (e) { toast((e as Error).message); } finally { setBusy(false); }
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "telefon_onayi_gerekli") { setForceCode(true); toast("Talebi yayınlamak için aşağıdaki kutuya numaranızı yazıp Kod gönder'e basın."); }
+      else toast((e as Error).message);
+    } finally { setBusy(false); }
   };
 
   const steps = ["Kategori", "Talep Detayları", "Önizleme", "Yayında"];
